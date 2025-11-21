@@ -63,7 +63,7 @@ func (o *UEID) Bytes() []byte {
 	return o.value
 }
 
-func (o *UEID) MarshalCBOR() ([]byte, error) {
+func (o UEID) MarshalCBOR() ([]byte, error) {
 	return em.Marshal(o.value)
 }
 
@@ -82,7 +82,7 @@ func (o *UEID) UnmarshalCBOR(data []byte) error {
 	return nil
 }
 
-func (o *UEID) MarshalJSON() ([]byte, error) {
+func (o UEID) MarshalJSON() ([]byte, error) {
 	return json.Marshal(o.value)
 }
 
