@@ -13,12 +13,14 @@ func Test_UEIDFromBytes(t *testing.T) {
 	_, err := UEIDFromBytes([]byte{})
 	assert.EqualError(t, err, "empty UEID")
 
-	_, err = UEIDFromBytes([]byte{
+	testUEIDBytes := []byte{
 		0x01, // RAND
 		0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xef,
 		0xde, 0xad, 0xbe, 0xef, 0xde, 0xad, 0xbe, 0xef, // 16 bytes
-	})
+	}
+	ueid, err := UEIDFromBytes(testUEIDBytes)
 	assert.NoError(t, err)
+	assert.Equal(t, testUEIDBytes, ueid.Bytes())
 
 	_, err = UEIDFromBytes([]byte{
 		0x01, // RAND

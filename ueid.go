@@ -59,6 +59,10 @@ type UEID struct {
 	value BinaryData
 }
 
+func (o *UEID) Bytes() []byte {
+	return o.value
+}
+
 func (o *UEID) MarshalCBOR() ([]byte, error) {
 	return em.Marshal(o.value)
 }
