@@ -13,21 +13,21 @@ import (
 func TestStringOrURI_Basic(t *testing.T) {
 	text := "% Acme Inc %"
 
-	var s StringOrURI
-
-	err := s.FromString(text)
-	assert.Nil(t, err)
+	s := MustStringOrURIFromString(text)
 	assert.Equal(t, text, s.String())
 	assert.False(t, s.IsURI())
 
-	_, err = s.ToURL()
+	_, err := s.ToURL()
 	assert.NotNil(t, err)
+
+	_, err = StringOrURIFromString("@:;@")
+	assert.ErrorContains(t, err, "first path segment in URL cannot contain colon")
 
 	urlText := "http://example.com"
 	u, err := url.Parse(urlText)
 	assert.Nil(t, err)
 
-	s.FromURL(u)
+	s = MustStringOrURIFromURL(u)
 	assert.Equal(t, urlText, s.String())
 	assert.True(t, s.IsURI())
 
@@ -38,6 +38,9 @@ func TestStringOrURI_Basic(t *testing.T) {
 	newU, err := s.ToURL()
 	assert.Nil(t, err)
 	assert.Equal(t, u, newU)
+
+	_, err = StringOrURIFromURL(nil)
+	assert.ErrorContains(t, err, "nil value")
 }
 
 func TestStringOrURI_MarshalCBOR(t *testing.T) {

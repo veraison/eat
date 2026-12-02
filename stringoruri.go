@@ -5,6 +5,7 @@ package eat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -18,6 +19,55 @@ import (
 type StringOrURI struct {
 	text *string
 	uri  *url.URL
+}
+
+// MustStringOrURIFromString returns a pointer to new StringOrURI created from
+// the provided value. It panics if the value contains ":" but is not a valid
+// URI.
+func MustStringOrURIFromString(value string) *StringOrURI {
+	ret, err := StringOrURIFromString(value)
+	if err != nil {
+		panic(err)
+	}
+
+	return ret
+}
+
+// StringOrURIFromString returns a pointer to new StringOrURI created from the
+// provided value. An error is returned if the value contains ":" but is not a
+// valid URI.
+func StringOrURIFromString(value string) (*StringOrURI, error) {
+	var ret StringOrURI
+	if err := ret.FromString(value); err != nil {
+		return nil, err
+	}
+
+	return &ret, nil
+}
+
+// MustStringOrURIFromURL returns a pointer to new StringOrURI created using
+// the provided value (the value is not copied). An error is returned if the
+// value is nil.
+func MustStringOrURIFromURL(value *url.URL) *StringOrURI {
+	ret, err := StringOrURIFromURL(value)
+	if err != nil {
+		panic(err)
+	}
+
+	return ret
+}
+
+// StringOrURIFromURL returns a pointer to new StringOrURI created using the
+// provided value (the value is not copied). An error is returned if the value
+// is nil.
+func StringOrURIFromURL(value *url.URL) (*StringOrURI, error) {
+	if value == nil {
+		return nil, errors.New("nil value")
+	}
+
+	var ret StringOrURI
+	ret.FromURL(value)
+	return &ret, nil
 }
 
 // FromString initializes the StringOrURI value from the specified string,
