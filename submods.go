@@ -17,7 +17,20 @@ type Submod struct {
 }
 
 func (o *Submod) MarshalCBOR() ([]byte, error) {
-	return em.Marshal(o.value)
+	toMarshal := o.value
+
+	// CBOR encoding does not allow a NestedToken to contain a digest, so we need
+	// to unwrap it into a DetachedSubmodDigest
+	if token, ok := toMarshal.(*NestedToken); ok && token.Type == NestedTokenDigest {
+		digest, err := token.UnwrapDigest()
+		if err != nil {
+			return nil, err
+		}
+
+		toMarshal = digest
+	}
+
+	return em.Marshal(toMarshal)
 }
 
 func (o *Submod) UnmarshalCBOR(data []byte) error {

@@ -18,6 +18,8 @@ const (
 	BUNDLETaggedMessageTag uint64 = 602
 )
 
+var errDigestInCBOR = errors.New(`"DIGEST" is not allowed in a CBOR-encoded nested token`)
+
 // NestedTokenType enumerates the valid types of the nested contents of a NestedToken
 type NestedTokenType int8
 
@@ -139,6 +141,11 @@ func (o *NestedToken) UnwrapBundle() (*DetachedEatBundle, error) {
 	return &bundle, nil
 }
 
+// MarshalCBOR encodes the NestedToken as a CBOR-Nested-Token. A CBOR token is
+// wrapped in a byte string. A JWT or a bundle is written as a text string that
+// contains a JSON-encoded JSON-Selector. An error is returned if the token's
+// type is NestedTokenDigest, as RFC 9711 does not allow a "DIGEST"
+// JSON-Selector in a CBOR-encoded EAT.
 func (o *NestedToken) MarshalCBOR() ([]byte, error) {
 	switch o.Type {
 	case NestedTokenCBOR:
@@ -147,23 +154,23 @@ func (o *NestedToken) MarshalCBOR() ([]byte, error) {
 		}
 
 		return em.Marshal(o.Data)
-	case NestedTokenJWT, NestedTokenDigest, NestedTokenBundle:
-		identifiedType, err := identifyInnerJSONType(o.Data)
+	case NestedTokenJWT, NestedTokenBundle:
+		selector, err := o.MarshalJSON()
 		if err != nil {
 			return nil, err
 		}
 
-		if o.Type != identifiedType {
-			return nil, fmt.Errorf("Type is %q, but Data appears to contain %q", // nolint:staticcheck
-				o.Type.String(), identifiedType.String())
-		}
-
-		return em.Marshal(string(o.Data))
+		return em.Marshal(string(selector))
+	case NestedTokenDigest:
+		return nil, errDigestInCBOR
 	default:
 		return nil, fmt.Errorf("invalid token type: %d", o.Type)
 	}
 }
 
+// UnmarshalCBOR decodes a CBOR-Nested-Token: either a byte string that contains
+// a tagged CBOR token, or a text string that contains a JSON-encoded
+// JSON-Selector.
 func (o *NestedToken) UnmarshalCBOR(data []byte) error {
 	if len(data) < 1 {
 		return errors.New("truncated input")
@@ -187,19 +194,22 @@ func (o *NestedToken) UnmarshalCBOR(data []byte) error {
 
 		return nil
 	case 3:
-		// tstr -> JSON
-		var encodedInner string
-		if err := dm.Unmarshal(data, &encodedInner); err != nil {
+		// tstr -> JSON-Selector
+		var selector string
+		if err := dm.Unmarshal(data, &selector); err != nil {
 			return err
 		}
 
-		typ, err := identifyInnerJSONType([]byte(encodedInner))
-		if err != nil {
-			return err
+		var token NestedToken
+		if err := token.UnmarshalJSON([]byte(selector)); err != nil {
+			return fmt.Errorf("JSON-Selector: %w", err)
 		}
 
-		o.Type = typ
-		o.Data = []byte(encodedInner)
+		if token.Type == NestedTokenDigest {
+			return errDigestInCBOR
+		}
+
+		*o = token
 
 		return nil
 	default:
