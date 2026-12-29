@@ -21,8 +21,8 @@ func TestDetachedEatBundle_round_trip(t *testing.T) {
 			title: "ok",
 			bundle: DetachedEatBundle{
 				token: &NestedToken{
-					Type: NestedTokenDigest,
-					Data: []byte(`[-16,"3q2-7w"]`),
+					Type: NestedTokenJWT,
+					Data: []byte(`"3q2-7w.3q2-7w.3q2-7w"`),
 				},
 				claims: map[string]*ClaimsSet{
 					"foo": &ClaimsSet{
@@ -32,10 +32,12 @@ func TestDetachedEatBundle_round_trip(t *testing.T) {
 				},
 			},
 			expectedCBOR: []byte{
-				0x82,                                           // array(2)
-				0x6e,                                           // . [0]tstr(14)
-				0x5b, 0x2d, 0x31, 0x36, 0x2c, 0x22, 0x33, 0x71, // . . "[-16,\"3"
-				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "q2-7w\"]"
+				0x82,       // array(2)
+				0x78, 0x1e, // . [0]tstr(30)
+				0x5b, 0x22, 0x4a, 0x57, 0x54, 0x22, 0x2c, 0x22, // . . "[\"JWT\",\""
+				0x33, 0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, // . . "3q2-7w.3"
+				0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, 0x71, // . . "q2-7w.3q"
+				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "2-7w\"]"
 				0xa1,             //                               . [1]map(1)
 				0x63,             //                               . . key: tstr(3)
 				0x66, 0x6f, 0x6f, //                               . . . "foo"
@@ -45,7 +47,7 @@ func TestDetachedEatBundle_round_trip(t *testing.T) {
 				0x63,             //                               . . . . value: tstr(3)
 				0x62, 0x61, 0x72, //                               . . . . . "bar"
 			},
-			expectedJSON: `[["DIGEST",[-16,"3q2-7w"]],{"foo":"eyJpc3MiOiJiYXIifQ"}]`,
+			expectedJSON: `[["JWT","3q2-7w.3q2-7w.3q2-7w"],{"foo":"eyJpc3MiOiJiYXIifQ"}]`,
 		},
 	}
 
@@ -151,10 +153,12 @@ func TestDetachedEatBundle_UnmarshalCBOR_negative(t *testing.T) {
 		{
 			title: "err wrong claims sets type",
 			data: []byte{
-				0x82,                                           // array(2)
-				0x6e,                                           // . [0]tstr(14)
-				0x5b, 0x2d, 0x31, 0x36, 0x2c, 0x22, 0x33, 0x71, // . . "[-16,\"3"
-				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "q2-7w\"]"
+				0x82,       // array(2)
+				0x78, 0x1e, // . [0]tstr(30)
+				0x5b, 0x22, 0x4a, 0x57, 0x54, 0x22, 0x2c, 0x22, // . . "[\"JWT\",\""
+				0x33, 0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, // . . "3q2-7w.3"
+				0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, 0x71, // . . "q2-7w.3q"
+				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "2-7w\"]"
 				0x01, //                                           . [1]1
 			},
 			err: "detached claims sets: cbor: cannot unmarshal positive integer into Go value",
@@ -162,10 +166,12 @@ func TestDetachedEatBundle_UnmarshalCBOR_negative(t *testing.T) {
 		{
 			title: "err malformed claims set",
 			data: []byte{
-				0x82,                                           // array(2)
-				0x6e,                                           // . [0]tstr(14)
-				0x5b, 0x2d, 0x31, 0x36, 0x2c, 0x22, 0x33, 0x71, // . . "[-16,\"3"
-				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "q2-7w\"]"
+				0x82,       // array(2)
+				0x78, 0x1e, // . [0]tstr(30)
+				0x5b, 0x22, 0x4a, 0x57, 0x54, 0x22, 0x2c, 0x22, // . . "[\"JWT\",\""
+				0x33, 0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, // . . "3q2-7w.3"
+				0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, 0x71, // . . "q2-7w.3q"
+				0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . "2-7w\"]"
 				0xa1,             //                               . [1]map(1)
 				0x63,             //                               . . key: tstr(3)
 				0x66, 0x6f, 0x6f, //                               . . . "foo"
@@ -235,8 +241,8 @@ func TestDetachedEatBundle_UnmarshalJSON_negative(t *testing.T) {
 func TestDetachedEatBundle_tagged(t *testing.T) {
 	bundle := DetachedEatBundle{
 		token: &NestedToken{
-			Type: NestedTokenDigest,
-			Data: []byte(`[-16,"3q2-7w"]`),
+			Type: NestedTokenJWT,
+			Data: []byte(`"3q2-7w.3q2-7w.3q2-7w"`),
 		},
 		claims: map[string]*ClaimsSet{
 			"foo": &ClaimsSet{
@@ -247,10 +253,12 @@ func TestDetachedEatBundle_tagged(t *testing.T) {
 	}
 	expectedCBOR := []byte{
 		0xd9, 0x02, 0x5a, //                               tag(602)
-		0x82,                                           // . array(2)
-		0x6e,                                           // . . [0]tstr(14)
-		0x5b, 0x2d, 0x31, 0x36, 0x2c, 0x22, 0x33, 0x71, // . . . "[-16,\"3"
-		0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . . "q2-7w\"]"
+		0x82,       // . array(2)
+		0x78, 0x1e, // . . [0]tstr(30)
+		0x5b, 0x22, 0x4a, 0x57, 0x54, 0x22, 0x2c, 0x22, // . . . "[\"JWT\",\""
+		0x33, 0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, // . . . "3q2-7w.3"
+		0x71, 0x32, 0x2d, 0x37, 0x77, 0x2e, 0x33, 0x71, // . . . "q2-7w.3q"
+		0x32, 0x2d, 0x37, 0x77, 0x22, 0x5d, //             . . . "2-7w\"]"
 		0xa1,             //                               . . [1]map(1)
 		0x63,             //                               . . . key: tstr(3)
 		0x66, 0x6f, 0x6f, //                               . . . . "foo"
