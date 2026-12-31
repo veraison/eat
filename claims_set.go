@@ -5,6 +5,7 @@ package eat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -13,28 +14,27 @@ import (
 
 // ClaimsSet is the internal representation of a EAT Claim-Set
 type ClaimsSet struct {
-	Nonce *Nonce `cbor:"10,keyasint,omitempty" json:"eat_nonce,omitempty"`
-	UEID  *UEID  `cbor:"256,keyasint,omitempty" json:"ueid,omitempty"`
-	// TODO: support SUEIDs
-	// TODO: support oemid-pem = int type
-	OemID           *OemID      `cbor:"258,keyasint,omitempty" json:"oemid,omitempty"`
-	HardwareModel   *BinaryData `cbor:"259,keyasint,omitempty" json:"hwmodel,omitempty"`
-	HardwareVersion *Version    `cbor:"260,keyasint,omitempty" json:"hwversion,omitempty"`
-	Uptime          *uint       `cbor:"261,keyasint,omitempty" json:"uptime,omitempty"`
-	OemBoot         *bool       `cbor:"262,keyasint,omitempty" json:"oemboot,omitempty"`
-	DebugStatus     *Debug      `cbor:"263,keyasint,omitempty" json:"dbgstat,omitempty"`
-	Location        *Location   `cbor:"264,keyasint,omitempty" json:"location,omitempty"`
-	Profile         *Profile    `cbor:"265,keyasint,omitempty" json:"eat-profile,omitempty"`
-	Submods         *Submods    `cbor:"266,keyasint,omitempty" json:"submods,omitempty"`
-	BootCount       *uint       `cbor:"267,keyasint,omitempty" json:"bootcount,omitempty"`
-	BootSeed        *BinaryData `cbor:"268,keyasint,omitempty" json:"bootseed,omitempty"`
-	// TODO: DLOAs
-	SoftwareName    *StringOrURI   `cbor:"270,keyasint,omitempty" json:"swname,omitempty"`
-	SoftwareVersion *Version       `cbor:"271,keyasint,omitempty" json:"swversion,omitempty"`
-	Manifests       *[]Manifest    `cbor:"272,keyasint,omitempty" json:"manifests,omitempty"`
-	Measurements    *[]Measurement `cbor:"273,keyasint,omitempty" json:"measurements,omitempty"`
-	// TODO: MeasrementResults
-	// TODO: IntendedUse
+	Nonce              *Nonce                     `cbor:"10,keyasint,omitempty" json:"eat_nonce,omitempty"`
+	UEID               *UEID                      `cbor:"256,keyasint,omitempty" json:"ueid,omitempty"`
+	SUEIDs             *map[string]UEID           `cbor:"257,keyasint,omitempty" json:"sueids,omitempty"`
+	OemID              *OemID                     `cbor:"258,keyasint,omitempty" json:"oemid,omitempty"`
+	HardwareModel      *BinaryData                `cbor:"259,keyasint,omitempty" json:"hwmodel,omitempty"`
+	HardwareVersion    *Version                   `cbor:"260,keyasint,omitempty" json:"hwversion,omitempty"`
+	Uptime             *uint                      `cbor:"261,keyasint,omitempty" json:"uptime,omitempty"`
+	OemBoot            *bool                      `cbor:"262,keyasint,omitempty" json:"oemboot,omitempty"`
+	DebugStatus        *Debug                     `cbor:"263,keyasint,omitempty" json:"dbgstat,omitempty"`
+	Location           *Location                  `cbor:"264,keyasint,omitempty" json:"location,omitempty"`
+	Profile            *Profile                   `cbor:"265,keyasint,omitempty" json:"eat-profile,omitempty"`
+	Submods            *Submods                   `cbor:"266,keyasint,omitempty" json:"submods,omitempty"`
+	BootCount          *uint                      `cbor:"267,keyasint,omitempty" json:"bootcount,omitempty"`
+	BootSeed           *BinaryData                `cbor:"268,keyasint,omitempty" json:"bootseed,omitempty"`
+	DLOAs              *[]Dloa                    `cbor:"269,keyasint,omitempty" json:"dloas,omitempty"`
+	SoftwareName       *StringOrURI               `cbor:"270,keyasint,omitempty" json:"swname,omitempty"`
+	SoftwareVersion    *Version                   `cbor:"271,keyasint,omitempty" json:"swversion,omitempty"`
+	Manifests          *[]Manifest                `cbor:"272,keyasint,omitempty" json:"manifests,omitempty"`
+	Measurements       *[]Measurement             `cbor:"273,keyasint,omitempty" json:"measurements,omitempty"`
+	MeasurementResults *[]MeasurementResultsGroup `cbor:"274,keyasint,omitempty" json:"measres,omitempty"`
+	IntendedUse        *IntendedUse               `cbor:"275,keyasint,omitempty" json:"intuse,omitempty"`
 
 	// CWT/JWT claims
 	Issuer     *string          `cbor:"1,keyasint,omitempty" json:"iss,omitempty"`
@@ -90,6 +90,10 @@ func (o *ClaimsSet) GetPrivate(key IntOrString) any {
 }
 
 func (o *ClaimsSet) MarshalCBOR() ([]byte, error) {
+	if err := o.validateNonEmpty(); err != nil {
+		return nil, err
+	}
+
 	toEncode := getValueMapCBOR(o)
 	for key, value := range toEncode {
 		if reflect.ValueOf(value).IsNil() {
@@ -106,6 +110,10 @@ func (o *ClaimsSet) MarshalCBOR() ([]byte, error) {
 
 func (o *ClaimsSet) UnmarshalCBOR(data []byte) error {
 	if err := dm.Unmarshal(data, (*claimSetUnmarshalHelper)(o)); err != nil {
+		return err
+	}
+
+	if err := o.validateNonEmpty(); err != nil {
 		return err
 	}
 
@@ -127,6 +135,10 @@ func (o *ClaimsSet) UnmarshalCBOR(data []byte) error {
 }
 
 func (o *ClaimsSet) MarshalJSON() ([]byte, error) {
+	if err := o.validateNonEmpty(); err != nil {
+		return nil, err
+	}
+
 	toEncode := make(map[string]any)
 	claimsMap := getValueMapJSON(o)
 	for key, value := range claimsMap {
@@ -147,6 +159,10 @@ func (o *ClaimsSet) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	if err := o.validateNonEmpty(); err != nil {
+		return err
+	}
+
 	var rawClaims map[string]any
 	if err := json.Unmarshal(data, &rawClaims); err != nil {
 		return err
@@ -162,6 +178,22 @@ func (o *ClaimsSet) UnmarshalJSON(data []byte) error {
 	}
 
 	o.privateClaims = claims
+
+	return nil
+}
+
+func (o *ClaimsSet) validateNonEmpty() error {
+	if o.SUEIDs != nil && len(*o.SUEIDs) == 0 {
+		return errors.New("sueids must not be empty")
+	}
+
+	if o.DLOAs != nil && len(*o.DLOAs) == 0 {
+		return errors.New("dloas must not be empty")
+	}
+
+	if o.MeasurementResults != nil && len(*o.MeasurementResults) == 0 {
+		return errors.New("measres must not be empty")
+	}
 
 	return nil
 }
