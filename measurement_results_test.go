@@ -10,20 +10,14 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-const (
-	ResultSuccess = ResultType(ResultTypeComparisonSuccess)
-	ResultFail    = ResultType(ResultTypeComparisonFail)
-	ResultInvalid = ResultType(ResultTypeInvalid)
-)
-
 var (
 	IndividualResultValidSuccess = IndividualResult{
 		ID:   StringOrBinary{"component 1"},
-		Type: ResultSuccess,
+		Type: ResultTypeComparisonSuccess,
 	}
 	IndividualResultValidFail = IndividualResult{
 		ID:   StringOrBinary{"component 2"},
-		Type: ResultFail,
+		Type: ResultTypeComparisonFail,
 	}
 	MeasurementResultsValid = MeasurementResultsGroup{
 		System: "OS",
@@ -130,7 +124,7 @@ func TestIndividualResult_MarshalJSON_OK(t *testing.T) {
 
 func TestIndividualResult_MarshalJSON_NG(t *testing.T) {
 	e1 := IndividualResult{
-		Type: ResultSuccess,
+		Type: ResultTypeComparisonSuccess,
 	}
 	_, err := json.Marshal(e1)
 	assert.NotNil(t, err)
@@ -153,27 +147,27 @@ func TestIndividualResult_MarshalJSON_NG(t *testing.T) {
 }
 
 func TestResultType_MarshalJSON_OK(t *testing.T) {
-	t1, err := json.Marshal(ResultSuccess)
+	t1, err := json.Marshal(ResultTypeComparisonSuccess)
 	assert.Nil(t, err)
 	assert.Equal(t, []byte(`"success"`), t1)
 
 	var r1 ResultType
 	err = json.Unmarshal([]byte(`"success"`), &r1)
 	assert.Nil(t, err)
-	assert.Equal(t, ResultSuccess, r1)
+	assert.Equal(t, ResultTypeComparisonSuccess, r1)
 
-	t2, err := json.Marshal(ResultFail)
+	t2, err := json.Marshal(ResultTypeComparisonFail)
 	assert.Nil(t, err)
 	assert.Equal(t, []byte(`"fail"`), t2)
 
 	var r2 ResultType
 	err = json.Unmarshal([]byte(`"fail"`), &r2)
 	assert.Nil(t, err)
-	assert.Equal(t, ResultFail, r2)
+	assert.Equal(t, ResultTypeComparisonFail, r2)
 }
 
 func TestResultType_MarshalJSON_NG(t *testing.T) {
-	_, err := json.Marshal(ResultInvalid)
+	_, err := json.Marshal(ResultTypeInvalid)
 	assert.NotNil(t, err)
 
 	var r1 ResultType
@@ -186,15 +180,15 @@ func TestResultType_MarshalJSON_NG(t *testing.T) {
 }
 
 func TestResultType_CBOR(t *testing.T) {
-	encoded, err := em.Marshal(ResultSuccess)
+	encoded, err := em.Marshal(ResultTypeComparisonSuccess)
 	assert.NoError(t, err)
 	assert.Equal(t, []byte{0x01}, encoded)
 
 	var decoded ResultType
 	assert.NoError(t, dm.Unmarshal(encoded, &decoded))
-	assert.Equal(t, ResultSuccess, decoded)
+	assert.Equal(t, ResultTypeComparisonSuccess, decoded)
 
-	_, err = em.Marshal(ResultInvalid)
+	_, err = em.Marshal(ResultTypeInvalid)
 	assert.ErrorContains(t, err, "out of range value 0")
 
 	assert.ErrorContains(t, dm.Unmarshal([]byte{0x00}, &decoded), "out of range value 0")

@@ -33,9 +33,9 @@ import (
 // measurement-absent       = JC< "absent",        4 >
 
 type MeasurementResultsGroup struct {
-	_       struct{}           `cbor:",toarray"`
-	System  string             `cbor:"0,keyasint"`
-	Results []IndividualResult `cbor:"1,keyasint"`
+	_       struct{} `cbor:",toarray"`
+	System  string
+	Results []IndividualResult
 }
 
 func (m MeasurementResultsGroup) MarshalJSON() ([]byte, error) {
@@ -59,9 +59,9 @@ func (m *MeasurementResultsGroup) UnmarshalJSON(data []byte) error {
 }
 
 type IndividualResult struct {
-	_    struct{}       `cbor:",toarray"`
-	ID   StringOrBinary `cbor:"1,keyasint"`
-	Type ResultType     `cbor:"2,keyasint"`
+	_    struct{} `cbor:",toarray"`
+	ID   StringOrBinary
+	Type ResultType
 }
 
 func (i IndividualResult) MarshalJSON() ([]byte, error) {
@@ -85,7 +85,7 @@ func (i *IndividualResult) UnmarshalJSON(data []byte) error {
 }
 
 const (
-	ResultTypeInvalid = iota
+	ResultTypeInvalid ResultType = iota
 	ResultTypeComparisonSuccess
 	ResultTypeComparisonFail
 	ResultTypeComparisonNotRun

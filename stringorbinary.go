@@ -5,6 +5,7 @@ package eat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -15,9 +16,7 @@ type StringOrBinary struct {
 
 func (s StringOrBinary) MarshalJSON() ([]byte, error) {
 	switch s.Value.(type) {
-	case BinaryData:
-		return json.Marshal(s.Value)
-	case string:
+	case BinaryData, string:
 		return json.Marshal(s.Value)
 	default:
 		return nil, fmt.Errorf("invalid type %T", s.Value)
@@ -38,9 +37,7 @@ func (s *StringOrBinary) UnmarshalJSON(data []byte) error {
 
 func (s StringOrBinary) MarshalCBOR() ([]byte, error) {
 	switch s.Value.(type) {
-	case BinaryData:
-		return em.Marshal(s.Value)
-	case string:
+	case BinaryData, string:
 		return em.Marshal(s.Value)
 	default:
 		return nil, fmt.Errorf("invalid type %T", s.Value)
@@ -48,17 +45,29 @@ func (s StringOrBinary) MarshalCBOR() ([]byte, error) {
 }
 
 func (s *StringOrBinary) UnmarshalCBOR(data []byte) error {
-	var b BinaryData
-	if err := dm.Unmarshal(data, &b); err == nil {
+	if len(data) == 0 {
+		return errors.New("truncated input")
+	}
+
+	majorType := (data[0] & 0xe0) >> 5
+	switch majorType {
+	case 2:
+		var b BinaryData
+		if err := dm.Unmarshal(data, &b); err != nil {
+			return err
+		}
+
 		s.Value = b
-		return nil
-	}
+	case 3:
+		var str string
+		if err := dm.Unmarshal(data, &str); err != nil {
+			return err
+		}
 
-	var str string
-	if err := dm.Unmarshal(data, &str); err == nil {
 		s.Value = str
-		return nil
+	default:
+		return fmt.Errorf("invalid value: expected tstr or binary-data, found major type %d", majorType)
 	}
 
-	return fmt.Errorf("invalid value: expected tstr or binary-data")
+	return nil
 }

@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-
-	cbor "github.com/fxamacker/cbor/v2"
 )
 
 // Dloa is a single Digital Letter of Approval.
@@ -18,90 +16,57 @@ type Dloa struct {
 	ApplicationLabel *string
 }
 
-//nolint:gocritic
-func (d Dloa) MarshalJSON() ([]byte, error) {
-	tmp := []interface{}{d.Registrar.String(), d.PlatformLabel}
+func (d *Dloa) toStrings() []string {
+	ret := []string{d.Registrar.String(), d.PlatformLabel}
 	if d.ApplicationLabel != nil {
-		tmp = append(tmp, *d.ApplicationLabel)
+		ret = append(ret, *d.ApplicationLabel)
 	}
-	return json.Marshal(tmp)
+
+	return ret
 }
 
-//nolint:dupl
-func (d *Dloa) UnmarshalJSON(data []byte) error {
-	var tmp []json.RawMessage
-	if err := json.Unmarshal(data, &tmp); err != nil {
-		return err
-	}
-	if len(tmp) < 2 || len(tmp) > 3 {
-		return fmt.Errorf("invalid array length: %d", len(tmp))
+func (d *Dloa) fromStrings(values []string) error {
+	if len(values) < 2 || len(values) > 3 {
+		return fmt.Errorf("invalid array length: %d", len(values))
 	}
 
-	var regStr string
-	if err := json.Unmarshal(tmp[0], &regStr); err != nil {
-		return err
-	}
-	regURL, err := url.Parse(regStr)
+	registrar, err := url.Parse(values[0])
 	if err != nil {
 		return err
 	}
-	d.Registrar = *regURL
 
-	if err := json.Unmarshal(tmp[1], &d.PlatformLabel); err != nil {
-		return err
-	}
-
-	if len(tmp) == 3 {
-		var appLabel string
-		if err := json.Unmarshal(tmp[2], &appLabel); err != nil {
-			return err
-		}
-		d.ApplicationLabel = &appLabel
+	*d = Dloa{Registrar: *registrar, PlatformLabel: values[1]}
+	if len(values) == 3 {
+		d.ApplicationLabel = &values[2]
 	}
 
 	return nil
+}
+
+//nolint:gocritic
+func (d Dloa) MarshalJSON() ([]byte, error) {
+	return json.Marshal(d.toStrings())
+}
+
+func (d *Dloa) UnmarshalJSON(data []byte) error {
+	var values []string
+	if err := json.Unmarshal(data, &values); err != nil {
+		return err
+	}
+
+	return d.fromStrings(values)
 }
 
 //nolint:gocritic
 func (d Dloa) MarshalCBOR() ([]byte, error) {
-	tmp := []interface{}{d.Registrar.String(), d.PlatformLabel}
-	if d.ApplicationLabel != nil {
-		tmp = append(tmp, *d.ApplicationLabel)
-	}
-	return em.Marshal(tmp)
+	return em.Marshal(d.toStrings())
 }
 
-//nolint:dupl
 func (d *Dloa) UnmarshalCBOR(data []byte) error {
-	var tmp []cbor.RawMessage
-	if err := dm.Unmarshal(data, &tmp); err != nil {
-		return err
-	}
-	if len(tmp) < 2 || len(tmp) > 3 {
-		return fmt.Errorf("invalid array length: %d", len(tmp))
-	}
-
-	var regStr string
-	if err := dm.Unmarshal(tmp[0], &regStr); err != nil {
-		return err
-	}
-	regURL, err := url.Parse(regStr)
-	if err != nil {
-		return err
-	}
-	d.Registrar = *regURL
-
-	if err := dm.Unmarshal(tmp[1], &d.PlatformLabel); err != nil {
+	var values []string
+	if err := dm.Unmarshal(data, &values); err != nil {
 		return err
 	}
 
-	if len(tmp) == 3 {
-		var appLabel string
-		if err := dm.Unmarshal(tmp[2], &appLabel); err != nil {
-			return err
-		}
-		d.ApplicationLabel = &appLabel
-	}
-
-	return nil
+	return d.fromStrings(values)
 }
