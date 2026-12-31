@@ -5,7 +5,10 @@ package eat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+
+	cbor "github.com/fxamacker/cbor/v2"
 )
 
 // $$Claims-Set-Claims //= (
@@ -33,55 +36,106 @@ import (
 // measurement-absent       = JC< "absent",        4 >
 
 type MeasurementResultsGroup struct {
-	_       struct{} `cbor:",toarray"`
 	System  string
 	Results []IndividualResult
 }
 
-func (m MeasurementResultsGroup) MarshalJSON() ([]byte, error) {
-	return json.Marshal([2]interface{}{m.System, m.Results})
-}
-
-func (m *MeasurementResultsGroup) UnmarshalJSON(data []byte) error {
-	var tmp [2]json.RawMessage
-	if err := json.Unmarshal(data, &tmp); err != nil {
-		return fmt.Errorf("expected JSON array: %w", err)
-	}
-
-	if err := json.Unmarshal(tmp[0], &m.System); err != nil {
-		return fmt.Errorf("invalid measurement-system: %w", err)
-	}
-	if err := json.Unmarshal(tmp[1], &m.Results); err != nil {
-		return fmt.Errorf("invalid measurement-results: %w", err)
+func (m MeasurementResultsGroup) validate() error {
+	if len(m.Results) == 0 {
+		return errors.New("measurement-results must not be empty")
 	}
 
 	return nil
 }
 
+func (m MeasurementResultsGroup) MarshalJSON() ([]byte, error) {
+	if err := m.validate(); err != nil {
+		return nil, err
+	}
+
+	return json.Marshal([2]any{m.System, m.Results})
+}
+
+func (m *MeasurementResultsGroup) UnmarshalJSON(data []byte) error {
+	return m.decode(func(first, second any) error {
+		return unmarshalPair[json.RawMessage](json.Unmarshal, data, first, second)
+	})
+}
+
+func (m MeasurementResultsGroup) MarshalCBOR() ([]byte, error) {
+	if err := m.validate(); err != nil {
+		return nil, err
+	}
+
+	return em.Marshal([2]any{m.System, m.Results})
+}
+
+func (m *MeasurementResultsGroup) UnmarshalCBOR(data []byte) error {
+	return m.decode(func(first, second any) error {
+		return unmarshalPair[cbor.RawMessage](dm.Unmarshal, data, first, second)
+	})
+}
+
+func (m *MeasurementResultsGroup) decode(unmarshal func(first, second any) error) error {
+	var system *string // nil if null
+	var results []IndividualResult
+	if err := unmarshal(&system, &results); err != nil {
+		return fmt.Errorf("invalid measurement-results-group: %w", err)
+	}
+
+	if system == nil {
+		return errors.New("measurement-system must not be null")
+	}
+
+	*m = MeasurementResultsGroup{System: *system, Results: results}
+
+	return m.validate()
+}
+
 type IndividualResult struct {
-	_    struct{} `cbor:",toarray"`
 	ID   StringOrBinary
 	Type ResultType
 }
 
 func (i IndividualResult) MarshalJSON() ([]byte, error) {
-	return json.Marshal([2]interface{}{i.ID, i.Type})
+	return json.Marshal([2]any{i.ID, i.Type})
 }
 
 func (i *IndividualResult) UnmarshalJSON(data []byte) error {
-	var tmp [2]json.RawMessage
-	if err := json.Unmarshal(data, &tmp); err != nil {
-		return fmt.Errorf("expected JSON array: %w", err)
-	}
-
-	if err := json.Unmarshal(tmp[0], &i.ID); err != nil {
-		return fmt.Errorf("invalid result-id: %w", err)
-	}
-	if err := json.Unmarshal(tmp[1], &i.Type); err != nil {
-		return fmt.Errorf("invalid result-type: %w", err)
+	if err := unmarshalPair[json.RawMessage](json.Unmarshal, data, &i.ID, &i.Type); err != nil {
+		return fmt.Errorf("invalid individual-result: %w", err)
 	}
 
 	return nil
+}
+
+func (i IndividualResult) MarshalCBOR() ([]byte, error) {
+	return em.Marshal([2]any{i.ID, i.Type})
+}
+
+func (i *IndividualResult) UnmarshalCBOR(data []byte) error {
+	if err := unmarshalPair[cbor.RawMessage](dm.Unmarshal, data, &i.ID, &i.Type); err != nil {
+		return fmt.Errorf("invalid individual-result: %w", err)
+	}
+
+	return nil
+}
+
+func unmarshalPair[Raw ~[]byte](unmarshal func([]byte, any) error, data []byte, first, second any) error {
+	var raw []Raw
+	if err := unmarshal(data, &raw); err != nil {
+		return err
+	}
+
+	if len(raw) != 2 {
+		return fmt.Errorf("expected array with two elements, got %d", len(raw))
+	}
+
+	if err := unmarshal(raw[0], first); err != nil {
+		return err
+	}
+
+	return unmarshal(raw[1], second)
 }
 
 const (

@@ -36,9 +36,15 @@ func (s *StringOrBinary) UnmarshalJSON(data []byte) error {
 }
 
 func (s StringOrBinary) MarshalCBOR() ([]byte, error) {
-	switch s.Value.(type) {
-	case BinaryData, string:
-		return em.Marshal(s.Value)
+	switch t := s.Value.(type) {
+	case BinaryData:
+		if t == nil {
+			// a nil slice would be encoded as null
+			t = BinaryData{}
+		}
+		return em.Marshal(t)
+	case string:
+		return em.Marshal(t)
 	default:
 		return nil, fmt.Errorf("invalid type %T", s.Value)
 	}

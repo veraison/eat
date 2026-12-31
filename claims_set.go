@@ -5,6 +5,7 @@ package eat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -89,6 +90,10 @@ func (o *ClaimsSet) GetPrivate(key IntOrString) any {
 }
 
 func (o *ClaimsSet) MarshalCBOR() ([]byte, error) {
+	if err := o.validateNonEmpty(); err != nil {
+		return nil, err
+	}
+
 	toEncode := getValueMapCBOR(o)
 	for key, value := range toEncode {
 		if reflect.ValueOf(value).IsNil() {
@@ -105,6 +110,10 @@ func (o *ClaimsSet) MarshalCBOR() ([]byte, error) {
 
 func (o *ClaimsSet) UnmarshalCBOR(data []byte) error {
 	if err := dm.Unmarshal(data, (*claimSetUnmarshalHelper)(o)); err != nil {
+		return err
+	}
+
+	if err := o.validateNonEmpty(); err != nil {
 		return err
 	}
 
@@ -126,6 +135,10 @@ func (o *ClaimsSet) UnmarshalCBOR(data []byte) error {
 }
 
 func (o *ClaimsSet) MarshalJSON() ([]byte, error) {
+	if err := o.validateNonEmpty(); err != nil {
+		return nil, err
+	}
+
 	toEncode := make(map[string]any)
 	claimsMap := getValueMapJSON(o)
 	for key, value := range claimsMap {
@@ -146,6 +159,10 @@ func (o *ClaimsSet) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	if err := o.validateNonEmpty(); err != nil {
+		return err
+	}
+
 	var rawClaims map[string]any
 	if err := json.Unmarshal(data, &rawClaims); err != nil {
 		return err
@@ -161,6 +178,22 @@ func (o *ClaimsSet) UnmarshalJSON(data []byte) error {
 	}
 
 	o.privateClaims = claims
+
+	return nil
+}
+
+func (o *ClaimsSet) validateNonEmpty() error {
+	if o.SUEIDs != nil && len(*o.SUEIDs) == 0 {
+		return errors.New("sueids must not be empty")
+	}
+
+	if o.DLOAs != nil && len(*o.DLOAs) == 0 {
+		return errors.New("dloas must not be empty")
+	}
+
+	if o.MeasurementResults != nil && len(*o.MeasurementResults) == 0 {
+		return errors.New("measres must not be empty")
+	}
 
 	return nil
 }
