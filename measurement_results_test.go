@@ -184,3 +184,20 @@ func TestResultType_MarshalJSON_NG(t *testing.T) {
 	err = json.Unmarshal([]byte(`1`), &r2)
 	assert.NotNil(t, err)
 }
+
+func TestResultType_CBOR(t *testing.T) {
+	encoded, err := em.Marshal(ResultSuccess)
+	assert.NoError(t, err)
+	assert.Equal(t, []byte{0x01}, encoded)
+
+	var decoded ResultType
+	assert.NoError(t, dm.Unmarshal(encoded, &decoded))
+	assert.Equal(t, ResultSuccess, decoded)
+
+	_, err = em.Marshal(ResultInvalid)
+	assert.ErrorContains(t, err, "out of range value 0")
+
+	assert.ErrorContains(t, dm.Unmarshal([]byte{0x00}, &decoded), "out of range value 0")
+	assert.ErrorContains(t, dm.Unmarshal([]byte{0x18, 0x63}, &decoded), "out of range value 99")
+	assert.ErrorContains(t, dm.Unmarshal([]byte{0x61, 0x31}, &decoded), "expected unsigned integer")
+}

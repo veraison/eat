@@ -130,3 +130,25 @@ func (r *ResultType) UnmarshalJSON(data []byte) error {
 	*r = v
 	return nil
 }
+
+func (r ResultType) MarshalCBOR() ([]byte, error) {
+	if _, ok := resultTypeToString[r]; !ok {
+		return nil, fmt.Errorf("out of range value %d for result-type", r)
+	}
+	return em.Marshal(uint(r))
+}
+
+func (r *ResultType) UnmarshalCBOR(data []byte) error {
+	var u uint
+	if err := dm.Unmarshal(data, &u); err != nil {
+		return fmt.Errorf("expected unsigned integer: %w", err)
+	}
+
+	v := ResultType(u)
+	if _, ok := resultTypeToString[v]; !ok {
+		return fmt.Errorf("out of range value %d for result-type", v)
+	}
+
+	*r = v
+	return nil
+}
