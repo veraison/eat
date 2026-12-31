@@ -43,7 +43,6 @@ func TestStringOrBinary_MarshalJSON_OK(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, e3.Value, s3.Value)
 
-	// only base64url encoded text is treated as BinaryData
 	e4 := StringOrBinary{Value: BinaryData{0x00, 0x00}}
 	t4, err := json.Marshal(e4)
 	assert.Nil(t, err)
@@ -52,7 +51,15 @@ func TestStringOrBinary_MarshalJSON_OK(t *testing.T) {
 	var s4 StringOrBinary
 	err = json.Unmarshal([]byte(`"AAA"`), &s4)
 	assert.Nil(t, err)
-	assert.Equal(t, e4.Value, s4.Value)
+	assert.Equal(t, "AAA", s4.Value)
+
+	var s5 StringOrBinary
+	err = json.Unmarshal([]byte(`"all"`), &s5)
+	assert.Nil(t, err)
+	assert.Equal(t, "all", s5.Value)
+	t5, err := json.Marshal(s5)
+	assert.Nil(t, err)
+	assert.Equal(t, []byte(`"all"`), t5)
 }
 
 func TestStringOrBinary_MarshalJSON_NG(t *testing.T) {
@@ -62,6 +69,9 @@ func TestStringOrBinary_MarshalJSON_NG(t *testing.T) {
 
 	var s1 StringOrBinary
 	err = json.Unmarshal([]byte("1.5"), &s1)
+	assert.NotNil(t, err)
+
+	err = json.Unmarshal([]byte("null"), &s1)
 	assert.NotNil(t, err)
 }
 

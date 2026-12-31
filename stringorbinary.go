@@ -24,21 +24,16 @@ func (s StringOrBinary) MarshalJSON() ([]byte, error) {
 	}
 }
 
+// UnmarshalJSON always decodes to a string, as JSON cannot distinguish tstr from
+// base64url: decoding the tstr "all" as base64url would re-encode it as "alk".
 func (s *StringOrBinary) UnmarshalJSON(data []byte) error {
-	// try to decode as base64url
-	var b BinaryData
-	if err := json.Unmarshal(data, &b); err == nil && len(b) > 0 {
-		s.Value = b
-		return nil
+	var str *string
+	if err := json.Unmarshal(data, &str); err != nil || str == nil {
+		return fmt.Errorf("invalid value: expected tstr or binary-data")
 	}
 
-	var str string
-	if err := json.Unmarshal(data, &str); err == nil {
-		s.Value = str
-		return nil
-	}
-
-	return fmt.Errorf("invalid value: expected tstr or binary-data")
+	s.Value = *str
+	return nil
 }
 
 func (s StringOrBinary) MarshalCBOR() ([]byte, error) {
